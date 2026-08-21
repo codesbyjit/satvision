@@ -58,7 +58,7 @@ export default function Slideshow() {
       >
         {photos.map((photo, index) => (
           <div className="slide" key={index}>
-            <img width="400" height="400" src={photo.src}></img>
+            <img width="400" height="400" src={photo.src} alt={photo.desc}></img>
             <p className="bg-white rounded-xl absolute bottom-0 p-2">
               {photo.desc}
             </p>

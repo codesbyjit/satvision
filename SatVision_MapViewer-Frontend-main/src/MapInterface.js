@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from "react";
-import mapboxgl from "mapbox-gl";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import Mumbai from "./assets/gateway-of-india-mumbai.svg";
 import Delhi from "./assets/india-gate-delhi.svg";
 import Kolkata from "./assets/victoria-memorial-kolkata.svg";
@@ -9,54 +10,39 @@ import Jaipur from "./assets/hawa-mahal.svg";
 import Ahmedabad from "./assets/jhulta-minar.svg";
 import Hamburger from "hamburger-react";
 
-mapboxgl.accessToken =
-  "pk.eyJ1IjoiYXJhdmluZGthbm5hbjAxIiwiYSI6ImNsNzJ5dHp4NTExaXkzb3NiYXhraXYwdnQifQ.XHZ07PcTPU6ff2qxg8bcRQ";
-
 // Backend API base (Flask on :5000). Change if hosted elsewhere.
 const BACKEND = "http://localhost:5000";
 
-// Add a raster overlay from a base64 PNG returned by the backend.
-const addOverlay = (mapRef, bbox, dataUrl) => {
-  if (typeof mapRef.current.getSource("radar") !== "undefined") {
-    mapRef.current.removeLayer("radar_layer");
-    mapRef.current.removeSource("radar");
+// Add a georeferenced raster overlay from a base64 PNG returned by the backend.
+// bbox is [min_lng, min_lat, max_lng, max_lat]; Leaflet bounds use [lat, lng].
+const addOverlay = (mapRef, overlayRef, bbox, dataUrl) => {
+  if (overlayRef.current) {
+    mapRef.current.removeLayer(overlayRef.current);
+    overlayRef.current = null;
   }
-  mapRef.current.addSource("radar", {
-    type: "image",
-    url: dataUrl,
-    coordinates: [
-      [bbox[0], bbox[3]],
-      [bbox[2], bbox[3]],
-      [bbox[2], bbox[1]],
-      [bbox[0], bbox[1]],
-    ],
-  });
-  mapRef.current.addLayer({
-    id: "radar_layer",
-    type: "raster",
-    source: "radar",
-    paint: { "raster-fade-duration": 0 },
-  });
+  const bounds = [
+    [bbox[1], bbox[0]], // south-west [lat, lng]
+    [bbox[3], bbox[2]], // north-east [lat, lng]
+  ];
+  overlayRef.current = L.imageOverlay(dataUrl, bounds).addTo(mapRef.current);
 };
 
+// Static city list (coords are [lng, lat]).
+const cities = [
+  { name: "Bengaluru", coords: [77.5946, 12.9716], icon: Bengaluru },
+  { name: "Delhi", coords: [77.209, 28.6139], icon: Delhi },
+  { name: "Kolkata", coords: [87.7705796735, 22.8062154198], icon: Kolkata },
+  { name: "Mumbai", coords: [72.8777, 19.076], icon: Mumbai },
+  { name: "Punjab", coords: [76.6597635, 30.6958605], icon: Punjab },
+  { name: "Jaipur", coords: [75.778885, 26.92207], icon: Jaipur },
+  { name: "Ahmedabad", coords: [72.57895659691309, 23.03422397838913], icon: Ahmedabad },
+];
+
 function MapInterface() {
-  let cities = [
-    { name: "Bengaluru", coords: [77.5946, 12.9716], icon: Bengaluru },
-    { name: "Delhi", coords: [77.209, 28.6139], icon: Delhi },
-    { name: "Kolkata", coords: [87.7705796735, 22.8062154198], icon: Kolkata },
-    { name: "Mumbai", coords: [72.8777, 19.076], icon: Mumbai },
-    { name: "Punjab", coords: [76.6597635, 30.6958605], icon: Punjab },
-    { name: "Jaipur", coords: [75.778885, 26.92207], icon: Jaipur },
-    {
-      name: "Ahmedabad",
-      coords: [72.57895659691309, 23.03422397838913],
-      icon: Ahmedabad,
-    },
-  ];
   const mapContainer = useRef(null);
   const map = useRef(null);
+  const overlayRef = useRef(null);
   const [isHamOpen, setHamOpen] = useState(false);
-  const [corners, setCorners] = useState({});
   const [toggle, setToggle] = useState(false);
 
   // Presets
@@ -107,14 +93,6 @@ function MapInterface() {
     console.log(formValues);
   };
 
-  // Mockup
-  let coord_mapping = {
-    Bengaluru: [77.4255, 12.8752, 77.7176, 13.065],
-    Delhi: [76.5946, 28.366, 77.616, 28.9635],
-    Kolkata: [88.1708, 22.4857, 88.4947, 22.685],
-    Mumbai: [72.6015, 18.9002, 73.1554, 19.2492],
-  };
-
   // Review 2 Changes
   // const marker = new mapboxgl.Marker({
   //   draggable: true,
@@ -135,143 +113,43 @@ function MapInterface() {
     color: { l1: "#6c2050", l2: "#ff80c0" },
   };
 
-  const mockEvalParams = {
-    Punjab: {
-      image: "",
-      area: { "Non-residential": "225.0", Residential: "39.07" },
-      color: { "Non-residential": "#41ACA0", Residential: "#FFFFFF" },
-    },
-    Kolkata: {
-      image: "",
-      area: { "Non-builtup": "119.32", builtup: "490.56" },
-      color: { "Non-builtup": "#FFFFFF", builtup: "#8F382A" },
-    },
-    Ahmedabad: {
-      image: "",
-      area: { "Non-residential": "398.27", Residential: "497.83" },
-      color: { "Non-residential": "#41ACA0", Residential: "#FFFFFF" },
-    },
-  };
-
   const [evalParams, setEvalParams] = useState(initialEvalParams);
 
   const [currentCity, setCurrentCity] = useState("Delhi");
 
   useEffect(() => {
     if (map.current) return; // initialize map only once
-    map.current = new mapboxgl.Map({
-      container: mapContainer.current,
-      style: "mapbox://styles/mapbox/satellite-streets-v11",
-      center: cities[1]["coords"], // Default - Delhi
-      // maxZoom: 11,
-      // minZoom: 4,
-      zoom: 12,
-    });
-    map.current.on("moveend", () => {
-      const ne = map.current.getBounds()["_ne"];
-      const sw = map.current.getBounds()["_sw"];
-      setCorners({
-        nw: [sw["lng"], ne["lat"]],
-        ne: [ne["lng"], ne["lat"]],
-        se: [ne["lng"], sw["lat"]],
-        sw: [sw["lng"], sw["lat"]],
-      });
-    });
-    map.current.on("load", function () {
-      map.current.resize();
-    });
-  });
+    const m = L.map(mapContainer.current, { zoomControl: true }).setView(
+      [cities[1].coords[1], cities[1].coords[0]], // Delhi [lat, lng]
+      12
+    );
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution: 'Imagery &copy; <a href="https://www.esri.com/">Esri</a>',
+      }
+    ).addTo(m);
+    map.current = m;
+    // Correct size after the layout settles (avoids recenter jitter).
+    setTimeout(() => m.invalidateSize(), 0);
+    // StrictMode-safe teardown so we never end up with two maps.
+    return () => {
+      m.remove();
+      map.current = null;
+      overlayRef.current = null;
+    };
+  }, []);
 
-  const addLayer = (coord, curCity) => {
-    if (["Punjab", "Ahmedabad", "Kolkata"].includes(curCity))
-      setEvalParams(() => {
-        return mockEvalParams[curCity];
-      });
-
-    if (typeof map.current.getSource("radar") !== "undefined") {
-      map.current.removeLayer("radar_layer");
-      map.current.removeSource("radar");
-    }
-
-    console.log(coord);
-    console.log([
-      [coord[0], coord[3]],
-      [coord[2], coord[3]],
-      [coord[2], coord[1]],
-      [coord[0], coord[1]],
-    ]);
-
-    if (curCity === "Punjab" || curCity === "punjab") {
-      map.current.addSource("radar", {
-        type: "image",
-        url: "./punjab.png",
-        coordinates: [
-          [coord[0], coord[3]],
-          [coord[2], coord[3]],
-          [coord[2], coord[1]],
-          [coord[0], coord[1]],
-        ],
-      });
-    } else if (curCity === "Kolkata") {
-      map.current.addSource("radar", {
-        type: "image",
-        url: "./kolkata.png",
-        coordinates: [
-          [coord[0], coord[3]],
-          [coord[2], coord[3]],
-          [coord[2], coord[1]],
-          [coord[0], coord[1]],
-        ],
-      });
-    } else if (curCity === "Ahmedabad") {
-      map.current.addSource("radar", {
-        type: "image",
-        url: "./ahmedabad.jpeg",
-        coordinates: [
-          [coord[0], coord[3]],
-          [coord[2], coord[3]],
-          [coord[2], coord[1]],
-          [coord[0], coord[1]],
-        ],
-      });
-    } else {
-      map.current.addSource("radar", {
-        type: "image",
-        url: `https://api.mapbox.com/styles/v1/mapbox/streets-v11/static/[${coord}]/300x200@2x?access_token=pk.eyJ1IjoiYXJhdmluZGthbm5hbjAxIiwiYSI6ImNsNzJ5dHp4NTExaXkzb3NiYXhraXYwdnQifQ.XHZ07PcTPU6ff2qxg8bcRQ`,
-        coordinates: [
-          [coord[0], coord[3]],
-          [coord[2], coord[3]],
-          [coord[2], coord[1]],
-          [coord[0], coord[1]],
-        ],
-      });
-    }
-    map.current.addLayer({
-      id: "radar_layer",
-      type: "raster",
-      source: "radar",
-      paint: {
-        "raster-fade-duration": 0,
-      },
-    });
-
-    map.current.on("click", "radar_layer", function (e) {
-      console.log("Show me!");
-    });
-
-    map.current.on("click", "radar", function (e) {
-      console.log("Show me2!");
-    });
-  };
+  // (Legacy addLayer removed; overlays are added via addOverlay.)
 
   return (
     <>
-      <main className="bg-zinc-100">
-        <div className="flex">
-          <div ref={mapContainer} className="h-screen w-full" style={{ height: '100vh', width: '100%' }}></div>
+      <main className="relative h-screen w-screen overflow-hidden bg-zinc-100">
+          <div ref={mapContainer} className="absolute inset-0 h-full w-full"></div>
           {isHamOpen ? (
             isEvalParams ? (
-              <div className="w-2/6 overflow-y-auto">
+              <div className="absolute top-0 right-0 h-screen w-2/6 z-[1000] overflow-y-auto bg-zinc-100">
                 <div className="h-screen grid place-items-center bg-zinc-100">
                   <div>
                     <button
@@ -298,9 +176,9 @@ function MapInterface() {
                       {evalParams && evalParams.color &&
                         Object.entries(evalParams.color).map((item, index) => {
                           console.log(index, item);
-                          return (
-                            <div>
-                              <svg className="inline" width="20" height="20">
+                            return (
+                              <div key={index}>
+                                <svg className="inline" width="20" height="20">
                                 <rect
                                   width="20"
                                   height="20"
@@ -324,7 +202,7 @@ function MapInterface() {
                         {evalParams && evalParams.area &&
                           Object.entries(evalParams.area).map((item, index) => {
                           return (
-                            <div className="flex justify-between">
+                            <div key={index} className="flex justify-between">
                               <div>{item[0]} (sq.km.):</div>
                               <div>{item[1]}</div>
                             </div>
@@ -345,7 +223,7 @@ function MapInterface() {
                 </div>
               </div>
             ) : (
-              <div className="w-2/6 overflow-y-auto">
+              <div className="absolute top-0 right-0 h-screen w-2/6 z-[1000] overflow-y-auto bg-zinc-100">
                 <div className="h-screen grid place-items-center bg-zinc-100">
                   <div className="flex bg-white rounded-xl p-3 gap-2">
                     <div
@@ -386,12 +264,11 @@ function MapInterface() {
                                   : "rounded-xl p-1 hover:bg-violet-100 flex flex-col items-center"
                               }
                               onClick={() => {
-                                map.current.flyTo({
-                                  center: city.coords,
-                                  essential: true,
-                                  zoom: 12,
-                                  duration: 6000,
-                                });
+                                map.current.flyTo(
+                                  [city.coords[1], city.coords[0]],
+                                  12,
+                                  { duration: 2500 }
+                                );
                                 setCurrentCity(city.name);
                               }}
                             >
@@ -402,10 +279,9 @@ function MapInterface() {
                         })}
                         <button
                           onClick={async () => {
-                            const ne = map.current.getBounds()["_ne"];
-                            const sw = map.current.getBounds()["_sw"];
+                            const b = map.current.getBounds();
                             const bbox = [
-                              sw["lng"], sw["lat"], ne["lng"], ne["lat"],
+                              b.getWest(), b.getSouth(), b.getEast(), b.getNorth(),
                             ];
                             console.log("bbox", bbox);
 
@@ -419,6 +295,7 @@ function MapInterface() {
                               if (data.image) {
                                 addOverlay(
                                   map,
+                                  overlayRef,
                                   bbox,
                                   `data:image/png;base64,${data.image}`
                                 );
@@ -429,16 +306,18 @@ function MapInterface() {
                                 });
                                 const cdata = await cres.json();
                                 setEvalParams({
+                                  ...evalParams,
                                   label: `Predicted class: ${cdata.class_name || cdata.class}`,
                                 });
                               } else {
                                 setEvalParams({
+                                  ...evalParams,
                                   label: `Fetch error: ${data.error || "unknown"}`,
                                 });
                               }
                             } catch (err) {
                               console.error(err);
-                              setEvalParams({ label: `Request failed: ${err}` });
+                              setEvalParams({ ...evalParams, label: `Request failed: ${err}` });
                             }
 
                             setIsEvalParams(true);
@@ -514,19 +393,15 @@ function MapInterface() {
                               return (
                                 <div
                                   key={index}
-                                  onClick={() => {
-                                    map.current.flyTo({
-                                      center: [
-                                        preset.longitude,
-                                        preset.latitude,
-                                      ],
-                                      essential: true,
-                                      zoom: 12,
-                                      duration: 6000,
-                                    });
-                                    setCurrentCity("");
-                                    setIsEvalParams(true);
-                                  }}
+                            onClick={() => {
+                              map.current.flyTo(
+                                [preset.latitude, preset.longitude],
+                                12,
+                                { duration: 2500 }
+                              );
+                              setCurrentCity("");
+                              setIsEvalParams(true);
+                            }}
                                   className="bg-violet-300 hover:bg-violet-500 rounded-xl p-2 text-white"
                                 >
                                   <div>
@@ -544,16 +419,14 @@ function MapInterface() {
                 </div>
               </div>
             )
-          ) : (
-            <div />
-          )}
-          <Hamburger
-            direction="right"
-            toggled={isHamOpen}
-            toggle={setHamOpen}
-            className="p-1 h-8"
-          />
-        </div>
+          ) : null}
+          <div className="absolute top-2 right-2 z-[1001]">
+            <Hamburger
+              direction="right"
+              toggled={isHamOpen}
+              toggle={setHamOpen}
+            />
+          </div>
       </main>
     </>
   );

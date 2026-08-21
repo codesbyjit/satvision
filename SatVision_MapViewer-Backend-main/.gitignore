@@ -1,0 +1,4 @@
+venv
+.token
+api/assets/*
+api-tests/assets*
