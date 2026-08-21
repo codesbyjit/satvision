@@ -5,7 +5,6 @@ import Delhi from "./assets/india-gate-delhi.svg";
 import Kolkata from "./assets/victoria-memorial-kolkata.svg";
 import Bengaluru from "./assets/vidhana-soudha-bengaluru.svg";
 import Slideshow from "./Slideshow";
-import demo from "./assets/pexels.mp4";
 
 function Home() {
   // Note that coords: [longitude, latitude]
@@ -17,23 +16,18 @@ function Home() {
   ];
   return (
     <div className="min-h-screen">
-      <video
+      <div
         style={{
           position: "absolute",
           width: "100%",
-          top: "50%",
           height: "100%",
-          left: "50%",
-          objectFit: "cover",
-          transform: "translate(-50%, -50%)",
+          left: "0",
+          top: "0",
           zIndex: "-1",
+          background:
+            "linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)",
         }}
-        autoPlay={true}
-        loop={true}
-        muted={true}
-      >
-        <source src={demo} type="video/mp4"></source>
-      </video>
+      />
       <div>
         <header className="bg-black text-white p-4 pl-8 text-3xl font-semibold flex gap-6">
           <img style={{ height: 35 }} src={"./logo512.png"} />

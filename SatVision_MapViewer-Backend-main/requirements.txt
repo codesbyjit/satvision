@@ -1,0 +1,14 @@
+flask
+flask_restful
+flask-cors
+numpy
+pillow
+matplotlib
+oauthlib
+requests_oauthlib
+# Heavy DL deps are imported lazily inside classifier.py only when real
+# weight files are present, so the MVP stub path installs fast:
+# tensorflow
+# keras
+# torch
+# timm
