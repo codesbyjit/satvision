@@ -93,18 +93,23 @@ function MapInterface() {
     console.log(formValues);
   };
 
-  // Fetch the satellite image + classification for the map's current view,
-  // draw the overlay, and show the result in the Eval Params panel.
-  const annotate = async () => {
+  // Fetch the satellite image + classification for the given AOI and draw the
+  // overlay over that SAME bounding box. `loc` is the preset/city name so the
+  // backend can pick the matching offline imagery + segmentation artifact.
+  // `box` is [west, south, east, north]; when omitted we use the current view.
+  const annotate = async (loc, box) => {
     if (!map.current) return;
-    const b = map.current.getBounds();
-    const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
-    console.log("bbox", bbox);
+    let bbox = box;
+    if (!bbox) {
+      const b = map.current.getBounds();
+      bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    }
+    console.log("bbox", bbox, "location", loc);
     try {
       const res = await fetch(`${BACKEND}/api/fetch`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bbox }),
+        body: JSON.stringify({ bbox, location: loc || currentCity }),
       });
       const data = await res.json();
       if (data.image) {
@@ -191,12 +196,16 @@ function MapInterface() {
               <div className="absolute top-0 right-0 h-screen w-2/6 z-[1000] overflow-y-auto bg-zinc-100">
                 <div className="h-screen grid place-items-center bg-zinc-100">
                   <div>
-                    <button
-                      onClick={() => {
-                        setIsEvalParams(false);
-                      }}
-                      className="m-2 p-2 bg-white font-bold rounded-xl hover:bg-black hover:text-white"
-                    >
+                      <button
+                        onClick={() => {
+                          setIsEvalParams(false);
+                          if (overlayRef.current && map.current) {
+                            map.current.removeLayer(overlayRef.current);
+                            overlayRef.current = null;
+                          }
+                        }}
+                        className="m-2 p-2 bg-white font-bold rounded-xl hover:bg-black hover:text-white"
+                      >
                       Back
                     </button>
                   </div>
@@ -303,10 +312,10 @@ function MapInterface() {
                                   : "rounded-xl p-1 hover:bg-violet-100 flex flex-col items-center"
                               }
                               onClick={() => {
-                                map.current.flyTo(
+                                map.current.setView(
                                   [city.coords[1], city.coords[0]],
-                                  12,
-                                  { duration: 2500 }
+                                  13,
+                                  { animate: true }
                                 );
                                 setCurrentCity(city.name);
                               }}
@@ -317,7 +326,7 @@ function MapInterface() {
                           );
                         })}
                         <button
-                          onClick={() => annotate()}
+                          onClick={() => annotate(currentCity)}
                           className="p-1 bg-violet-400 hover:bg-violet-600 rounded-xl font-semibold text-white"
                         >
                           Annotate
@@ -329,9 +338,7 @@ function MapInterface() {
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
-                          setPresets(() => {
-                            setPresets([...presets, formValues]);
-                          });
+                          setPresets([...presets, formValues]);
                           setFormValues(initialValues);
                         }}
                         className="p-2 flex flex-col gap-2"
@@ -389,14 +396,20 @@ function MapInterface() {
                               return (
                                 <div
                                   key={index}
-                                onClick={() => {
-                              map.current.flyTo(
-                                [preset.latitude, preset.longitude],
-                                12,
-                                { duration: 2500 }
-                              );
+                                 onClick={() => {
                               setCurrentCity("");
-                              annotate();
+                              // Move the map to the preset. setView animates and
+                              // reliably moves the visible map (flyTo with a
+                              // duration option silently fails in this env).
+                              map.current.setView(
+                                [preset.latitude, preset.longitude],
+                                14,
+                                { animate: true }
+                              );
+                              // After the map settles, analyze the CURRENT viewport
+                              // (this is the selected AOI) and overlay the result
+                              // over that exact same bbox -> never a floating rect.
+                              setTimeout(() => annotate(preset.name), 1200);
                             }}
                                   className="bg-violet-300 hover:bg-violet-500 rounded-xl p-2 text-white"
                                 >
