@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from "react";
-import mapboxgl from "!mapbox-gl"; // eslint-disable-line import/no-webpack-loader-syntax
+import mapboxgl from "mapbox-gl";
 import Mumbai from "./assets/gateway-of-india-mumbai.svg";
 import Delhi from "./assets/india-gate-delhi.svg";
 import Kolkata from "./assets/victoria-memorial-kolkata.svg";
@@ -11,6 +11,33 @@ import Hamburger from "hamburger-react";
 
 mapboxgl.accessToken =
   "pk.eyJ1IjoiYXJhdmluZGthbm5hbjAxIiwiYSI6ImNsNzJ5dHp4NTExaXkzb3NiYXhraXYwdnQifQ.XHZ07PcTPU6ff2qxg8bcRQ";
+
+// Backend API base (Flask on :5000). Change if hosted elsewhere.
+const BACKEND = "http://localhost:5000";
+
+// Add a raster overlay from a base64 PNG returned by the backend.
+const addOverlay = (mapRef, bbox, dataUrl) => {
+  if (typeof mapRef.current.getSource("radar") !== "undefined") {
+    mapRef.current.removeLayer("radar_layer");
+    mapRef.current.removeSource("radar");
+  }
+  mapRef.current.addSource("radar", {
+    type: "image",
+    url: dataUrl,
+    coordinates: [
+      [bbox[0], bbox[3]],
+      [bbox[2], bbox[3]],
+      [bbox[2], bbox[1]],
+      [bbox[0], bbox[1]],
+    ],
+  });
+  mapRef.current.addLayer({
+    id: "radar_layer",
+    type: "raster",
+    source: "radar",
+    paint: { "raster-fade-duration": 0 },
+  });
+};
 
 function MapInterface() {
   let cities = [
@@ -241,7 +268,7 @@ function MapInterface() {
     <>
       <main className="bg-zinc-100">
         <div className="flex">
-          <div ref={mapContainer} className="h-screen w-full"></div>
+          <div ref={mapContainer} className="h-screen w-full" style={{ height: '100vh', width: '100%' }}></div>
           {isHamOpen ? (
             isEvalParams ? (
               <div className="w-2/6 overflow-y-auto">
@@ -259,11 +286,16 @@ function MapInterface() {
                   <div className="bg-white p-6 rounded-lg">
                     {/* <img src={evalParams.image}></img> */}
                     <div>
-                      <h1 className="font-bold text-2xl bg-white p-2 rounded-xl">
-                        Evaluation Parameters
-                      </h1>
+                          <h1 className="font-bold text-2xl bg-white p-2 rounded-xl">
+                            Evaluation Parameters
+                          </h1>
+                          {evalParams && evalParams.label && (
+                            <h2 className="pt-2 font-bold text-center text-violet-700">
+                              {evalParams.label}
+                            </h2>
+                          )}
                       <h1 className="pt-2 font-bold text-center">Legend</h1>
-                      {evalParams &&
+                      {evalParams && evalParams.color &&
                         Object.entries(evalParams.color).map((item, index) => {
                           console.log(index, item);
                           return (
@@ -289,7 +321,8 @@ function MapInterface() {
                         <h1 className="text-center font-bold">
                           Coverage Areas
                         </h1>
-                        {Object.entries(evalParams.area).map((item, index) => {
+                        {evalParams && evalParams.area &&
+                          Object.entries(evalParams.area).map((item, index) => {
                           return (
                             <div className="flex justify-between">
                               <div>{item[0]} (sq.km.):</div>
@@ -368,23 +401,45 @@ function MapInterface() {
                           );
                         })}
                         <button
-                          onClick={() => {
+                          onClick={async () => {
                             const ne = map.current.getBounds()["_ne"];
                             const sw = map.current.getBounds()["_sw"];
+                            const bbox = [
+                              sw["lng"], sw["lat"], ne["lng"], ne["lat"],
+                            ];
+                            console.log("bbox", bbox);
 
-                            console.log(
-                              "South West",
-                              sw["lng"],
-                              sw["lat"],
-                              "North East",
-                              ne["lng"],
-                              ne["lat"]
-                            );
-
-                            addLayer(
-                              [sw["lng"], sw["lat"], ne["lng"], ne["lat"]],
-                              currentCity
-                            );
+                            try {
+                              const res = await fetch(`${BACKEND}/api/fetch`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ bbox }),
+                              });
+                              const data = await res.json();
+                              if (data.image) {
+                                addOverlay(
+                                  map,
+                                  bbox,
+                                  `data:image/png;base64,${data.image}`
+                                );
+                                const cres = await fetch(`${BACKEND}/api/classify/vgg16-eurosat`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ img: data.image }),
+                                });
+                                const cdata = await cres.json();
+                                setEvalParams({
+                                  label: `Predicted class: ${cdata.class_name || cdata.class}`,
+                                });
+                              } else {
+                                setEvalParams({
+                                  label: `Fetch error: ${data.error || "unknown"}`,
+                                });
+                              }
+                            } catch (err) {
+                              console.error(err);
+                              setEvalParams({ label: `Request failed: ${err}` });
+                            }
 
                             setIsEvalParams(true);
                           }}
