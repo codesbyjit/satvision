@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SatVision — Land Cover Analysis MVP</title>
+<style>
+  :root {
+    --bg: #0b1120; --panel: #131c2e; --panel2:#0f1729; --line:#222e44;
+    --txt:#e6edf7; --muted:#8aa0c0; --accent:#38bdf8; --accent2:#22d3a7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 80% -10%, #16223b 0%, var(--bg) 60%);
+    color: var(--txt); min-height:100vh;
+  }
+  header {
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:18px 26px; border-bottom:1px solid var(--line);
+    background: linear-gradient(180deg,#0e1730,#0b1120);
+  }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .logo {
+    width:34px;height:34px;border-radius:9px;
+    background:conic-gradient(from 200deg,var(--accent),var(--accent2),var(--accent));
+    box-shadow:0 0 18px rgba(56,189,248,.4);
+  }
+  h1 { font-size:18px; margin:0; letter-spacing:.3px; }
+  .sub { color:var(--muted); font-size:12.5px; margin-top:2px; }
+  .controls { display:flex; gap:12px; align-items:center; }
+  select, button {
+    font:inherit; color:var(--txt); background:var(--panel);
+    border:1px solid var(--line); border-radius:10px; padding:10px 14px;
+  }
+  button {
+    background:linear-gradient(180deg,var(--accent),#0ea5e9); color:#05223a; font-weight:700;
+    border:none; cursor:pointer; box-shadow:0 4px 16px rgba(56,189,248,.25);
+  }
+  button:disabled { opacity:.6; cursor:progress; }
+  main { padding:24px 26px; max-width:1280px; margin:0 auto; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+  .card {
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .card h3 {
+    margin:0; padding:12px 14px; font-size:13px; color:var(--muted);
+    border-bottom:1px solid var(--line); letter-spacing:.4px; text-transform:uppercase;
+  }
+  .imgwrap { background:#060b16; min-height:180px; display:flex; align-items:center; justify-content:center; }
+  .imgwrap img { width:100%; display:block; }
+  .summary {
+    margin-top:20px; background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line); border-radius:14px; padding:18px 20px;
+  }
+  .summary h2 { margin:0 0 6px; font-size:16px; }
+  .stat-row { display:flex; gap:24px; flex-wrap:wrap; margin:14px 0; }
+  .stat { background:#0c1526; border:1px solid var(--line); border-radius:12px; padding:14px 18px; min-width:160px; }
+  .stat .v { font-size:26px; font-weight:800; color:var(--accent2); }
+  .stat .l { color:var(--muted); font-size:12px; margin-top:4px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; }
+  .chip { display:flex; align-items:center; gap:8px; background:#0c1526; border:1px solid var(--line);
+          border-radius:999px; padding:6px 12px; font-size:13px; }
+  .sw { width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.2); }
+  .note { color:var(--muted); font-size:12.5px; margin-top:12px; line-height:1.5; }
+  .placeholder { color:var(--muted); padding:40px; text-align:center; }
+  #status { color:var(--muted); font-size:13px; margin-top:12px; }
+  .err { color:#f87171; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo"></div>
+    <div>
+      <h1>SatVision</h1>
+    </div>
+  </div>
+  <div class="controls">
+    <select id="sampleSel"></select>
+    <button id="analyzeBtn">Analyze</button>
+  </div>
+</header>
+
+<main>
+  <div id="status" class="placeholder">Select a sample satellite image and click <b>Analyze</b> to run the SatVision land-cover pipeline.</div>
+
+  <div class="grid" id="grid" style="display:none">
+    <div class="card"><h3>Original Satellite Image</h3><div class="imgwrap"><img id="origImg" alt="original"></div></div>
+    <div class="card"><h3>Land-Cover Segmentation</h3><div class="imgwrap"><img id="segImg" alt="segmentation"></div></div>
+    <div class="card"><h3>Overlay Result</h3><div class="imgwrap"><img id="ovImg" alt="overlay"></div></div>
+  </div>
+
+  <div class="summary" id="summary" style="display:none">
+    <h2 id="sumTitle">Analysis Summary</h2>
+    <div class="stat-row" id="statRow"></div>
+    <div class="legend" id="legend"></div>
+    <div class="note" id="note"></div>
+  </div>
+</main>
+
+<script>
+const sel = document.getElementById('sampleSel');
+const btn = document.getElementById('analyzeBtn');
+const status = document.getElementById('status');
+const grid = document.getElementById('grid');
+const summary = document.getElementById('summary');
+
+fetch('/api/samples').then(r=>r.json()).then(list=>{
+  list.forEach(s=>{
+    const o=document.createElement('option');
+    o.value=s.id; o.textContent=s.name; sel.appendChild(o);
+  });
+}).catch(e=>{ status.textContent='Failed to load samples: '+e; status.classList.add('err'); });
+
+function b64(d){ return 'data:image/png;base64,'+d; }
+
+btn.addEventListener('click', async ()=>{
+  const id = sel.value;
+  btn.disabled = true; status.style.display='block';
+  status.textContent = 'Running SatVision pipeline on "'+sel.options[sel.selectedIndex].text+'"...';
+  status.classList.remove('err');
+  try {
+    const res = await fetch('/api/analyze?id='+encodeURIComponent(id));
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const d = await res.json();
+
+    document.getElementById('origImg').src = b64(d.original);
+    document.getElementById('segImg').src = b64(d.segmentation);
+    document.getElementById('ovImg').src = b64(d.overlay);
+    grid.style.display='grid';
+
+    document.getElementById('sumTitle').textContent = 'Analysis Summary — '+d.name;
+    const a = d.analysis;
+    const statRow = document.getElementById('statRow');
+    statRow.innerHTML =
+      '<div class="stat"><div class="v">'+a.coverage+'%</div><div class="l">Detected land-cover area</div></div>'+
+      '<div class="stat"><div class="v">'+a.classes.length+'</div><div class="l">Distinct land-cover classes</div></div>';
+
+    const legend = document.getElementById('legend');
+    legend.innerHTML = a.classes.map(c=>{
+      const col = 'rgb('+c.color.join(',')+')';
+      return '<div class="chip"><span class="sw" style="background:'+col+'"></span>'+c.label+' — '+c.percent+'%</div>';
+    }).join('');
+
+    document.getElementById('note').textContent =
+      'The segmentation mask/overlay is the real pre-computed output of the original SatVision DeepLabV3 (ResNet152) '+
+      'land-cover pipeline. The overlay composition and the coverage analysis above are computed live by the existing '+
+      'SatVision overlay code (imageOverlay) on your selected image.';
+
+    summary.style.display='block';
+    status.style.display='none';
+  } catch(e) {
+    status.textContent = 'Error: '+e.message;
+    status.classList.add('err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

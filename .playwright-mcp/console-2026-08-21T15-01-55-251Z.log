@@ -1,0 +1,130 @@
+[    1178ms] [WARNING] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation @ https://cdn.tailwindcss.com/:63
+[    1423ms] [INFO] [webpack-dev-server] Server started: Hot Module Replacement enabled, Live Reloading enabled, Progress disabled, Overlay enabled. @ http://localhost:3000/static/js/bundle.js:86112
+[    1453ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:3000/static/js/bundle.js:78160
+[    2157ms] [ERROR] Failed to load resource: the server responded with a status of 401 () @ https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v11?access_token=pk.eyJ1IjoiYXJhdmluZGthbm5hbjAxIiwiYSI6ImNsNzJ5dHp4NTExaXkzb3NiYXhraXYwdnQifQ.XHZ07PcTPU6ff2qxg8bcRQ:0
+[    2158ms] [ERROR] zt: : you may have provided an invalid Mapbox access token. See https://www.mapbox.com/api-documentation/#access-tokens-and-token-scopes
+    at http://localhost:3000/static/js/bundle.js:14191:24 @ http://localhost:3000/static/js/bundle.js:14421
+[  168172ms] ReferenceError: mapboxgl is not defined
+    at http://localhost:3000/main.8a5a8b8a8162a1d91815.hot-update.js:220:23
+    at commitHookEffectListMount (http://localhost:3000/static/js/bundle.js:71559:30)
+    at commitPassiveMountOnFiber (http://localhost:3000/static/js/bundle.js:73311:17)
+    at commitPassiveMountEffects_complete (http://localhost:3000/static/js/bundle.js:73276:13)
+    at commitPassiveMountEffects_begin (http://localhost:3000/static/js/bundle.js:73263:11)
+    at commitPassiveMountEffects (http://localhost:3000/static/js/bundle.js:73251:7)
+    at flushPassiveEffectsImpl (http://localhost:3000/static/js/bundle.js:75408:7)
+    at flushPassiveEffects (http://localhost:3000/static/js/bundle.js:75354:18)
+    at commitRootImpl (http://localhost:3000/static/js/bundle.js:75308:9)
+    at commitRoot (http://localhost:3000/static/js/bundle.js:75072:9)
+[  168185ms] ReferenceError: mapboxgl is not defined
+    at http://localhost:3000/main.8a5a8b8a8162a1d91815.hot-update.js:220:23
+    at commitHookEffectListMount (http://localhost:3000/static/js/bundle.js:71559:30)
+    at invokePassiveEffectMountInDEV (http://localhost:3000/static/js/bundle.js:73537:17)
+    at invokeEffectsInDev (http://localhost:3000/static/js/bundle.js:75714:15)
+    at commitDoubleInvokeEffectsInDEV (http://localhost:3000/static/js/bundle.js:75693:11)
+    at flushPassiveEffectsImpl (http://localhost:3000/static/js/bundle.js:75423:9)
+    at flushPassiveEffects (http://localhost:3000/static/js/bundle.js:75354:18)
+    at commitRootImpl (http://localhost:3000/static/js/bundle.js:75308:9)
+    at commitRoot (http://localhost:3000/static/js/bundle.js:75072:9)
+    at performSyncWorkOnRoot (http://localhost:3000/static/js/bundle.js:74504:7)
+[  168170ms] [ERROR] The above error occurred in the <MapInterface> component:
+
+    at MapInterface (http://localhost:3000/main.8a5a8b8a8162a1d91815.hot-update.js:95:69)
+    at Routes (http://localhost:3000/static/js/bundle.js:80381:5)
+    at div
+    at App
+    at Router (http://localhost:3000/static/js/bundle.js:80314:15)
+    at BrowserRouter (http://localhost:3000/static/js/bundle.js:79123:5)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries. @ http://localhost:3000/static/js/bundle.js:67232
+[  168170ms] [ERROR] The above error occurred in the <MapInterface> component:
+
+    at MapInterface (http://localhost:3000/main.8a5a8b8a8162a1d91815.hot-update.js:95:69)
+    at Routes (http://localhost:3000/static/js/bundle.js:80381:5)
+    at div
+    at App
+    at Router (http://localhost:3000/static/js/bundle.js:80314:15)
+    at BrowserRouter (http://localhost:3000/static/js/bundle.js:79123:5)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries. @ http://localhost:3000/static/js/bundle.js:67232
+[  168192ms] ReferenceError: mapboxgl is not defined
+    at http://localhost:3000/main.8a5a8b8a8162a1d91815.hot-update.js:220:23
+    at commitHookEffectListMount (http://localhost:3000/static/js/bundle.js:71559:30)
+    at commitPassiveMountOnFiber (http://localhost:3000/static/js/bundle.js:73311:17)
+    at commitPassiveMountEffects_complete (http://localhost:3000/static/js/bundle.js:73276:13)
+    at commitPassiveMountEffects_begin (http://localhost:3000/static/js/bundle.js:73263:11)
+    at commitPassiveMountEffects (http://localhost:3000/static/js/bundle.js:73251:7)
+    at flushPassiveEffectsImpl (http://localhost:3000/static/js/bundle.js:75408:7)
+    at flushPassiveEffects (http://localhost:3000/static/js/bundle.js:75354:18)
+    at commitRootImpl (http://localhost:3000/static/js/bundle.js:75308:9)
+    at commitRoot (http://localhost:3000/static/js/bundle.js:75072:9)
+[  202422ms] TypeError: Cannot read properties of null (reading 'lat')
+    at Object.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2500:47)
+    at Object.latLngToPoint (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2359:44)
+    at NewClass.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4742:31)
+    at NewClass.flyTo (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4140:21)
+    at onClick (http://localhost:3000/main.f37d8ab1d38e4afaf298.hot-update.js:440:35)
+    at HTMLUnknownElement.callCallback (http://localhost:3000/static/js/bundle.js:52690:18)
+    at Object.invokeGuardedCallbackDev (http://localhost:3000/static/js/bundle.js:52739:20)
+    at invokeGuardedCallback (http://localhost:3000/static/js/bundle.js:52801:35)
+    at invokeGuardedCallbackAndCatchFirstError (http://localhost:3000/static/js/bundle.js:52816:29)
+    at executeDispatch (http://localhost:3000/static/js/bundle.js:57645:7)
+[  202422ms] TypeError: Cannot read properties of null (reading 'lat')
+    at Object.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2500:47)
+    at Object.latLngToPoint (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2359:44)
+    at NewClass.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4742:31)
+    at NewClass.flyTo (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4140:21)
+    at onClick (http://localhost:3000/main.f37d8ab1d38e4afaf298.hot-update.js:440:35)
+    at HTMLUnknownElement.callCallback (http://localhost:3000/static/js/bundle.js:52690:18)
+    at Object.invokeGuardedCallbackDev (http://localhost:3000/static/js/bundle.js:52739:20)
+    at invokeGuardedCallback (http://localhost:3000/static/js/bundle.js:52801:35)
+    at invokeGuardedCallbackAndCatchFirstError (http://localhost:3000/static/js/bundle.js:52816:29)
+    at executeDispatch (http://localhost:3000/static/js/bundle.js:57645:7)
+[  203729ms] TypeError: Cannot read properties of null (reading 'lat')
+    at Object.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2500:47)
+    at Object.latLngToPoint (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2359:44)
+    at NewClass.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4742:31)
+    at NewClass.flyTo (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4140:21)
+    at onClick (http://localhost:3000/main.f37d8ab1d38e4afaf298.hot-update.js:440:35)
+    at HTMLUnknownElement.callCallback (http://localhost:3000/static/js/bundle.js:52690:18)
+    at Object.invokeGuardedCallbackDev (http://localhost:3000/static/js/bundle.js:52739:20)
+    at invokeGuardedCallback (http://localhost:3000/static/js/bundle.js:52801:35)
+    at invokeGuardedCallbackAndCatchFirstError (http://localhost:3000/static/js/bundle.js:52816:29)
+    at executeDispatch (http://localhost:3000/static/js/bundle.js:57645:7)
+[  203730ms] TypeError: Cannot read properties of null (reading 'lat')
+    at Object.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2500:47)
+    at Object.latLngToPoint (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2359:44)
+    at NewClass.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4742:31)
+    at NewClass.flyTo (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4140:21)
+    at onClick (http://localhost:3000/main.f37d8ab1d38e4afaf298.hot-update.js:440:35)
+    at HTMLUnknownElement.callCallback (http://localhost:3000/static/js/bundle.js:52690:18)
+    at Object.invokeGuardedCallbackDev (http://localhost:3000/static/js/bundle.js:52739:20)
+    at invokeGuardedCallback (http://localhost:3000/static/js/bundle.js:52801:35)
+    at invokeGuardedCallbackAndCatchFirstError (http://localhost:3000/static/js/bundle.js:52816:29)
+    at executeDispatch (http://localhost:3000/static/js/bundle.js:57645:7)
+[  205793ms] TypeError: Cannot read properties of null (reading 'lat')
+    at Object.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2500:47)
+    at Object.latLngToPoint (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2359:44)
+    at NewClass.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4742:31)
+    at NewClass.flyTo (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4140:21)
+    at onClick (http://localhost:3000/main.f37d8ab1d38e4afaf298.hot-update.js:440:35)
+    at HTMLUnknownElement.callCallback (http://localhost:3000/static/js/bundle.js:52690:18)
+    at Object.invokeGuardedCallbackDev (http://localhost:3000/static/js/bundle.js:52739:20)
+    at invokeGuardedCallback (http://localhost:3000/static/js/bundle.js:52801:35)
+    at invokeGuardedCallbackAndCatchFirstError (http://localhost:3000/static/js/bundle.js:52816:29)
+    at executeDispatch (http://localhost:3000/static/js/bundle.js:57645:7)
+[  205793ms] TypeError: Cannot read properties of null (reading 'lat')
+    at Object.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2500:47)
+    at Object.latLngToPoint (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:2359:44)
+    at NewClass.project (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4742:31)
+    at NewClass.flyTo (http://localhost:3000/main.f16aeb87d181e6139f7a.hot-update.js:4140:21)
+    at onClick (http://localhost:3000/main.f37d8ab1d38e4afaf298.hot-update.js:440:35)
+    at HTMLUnknownElement.callCallback (http://localhost:3000/static/js/bundle.js:52690:18)
+    at Object.invokeGuardedCallbackDev (http://localhost:3000/static/js/bundle.js:52739:20)
+    at invokeGuardedCallback (http://localhost:3000/static/js/bundle.js:52801:35)
+    at invokeGuardedCallbackAndCatchFirstError (http://localhost:3000/static/js/bundle.js:52816:29)
+    at executeDispatch (http://localhost:3000/static/js/bundle.js:57645:7)
+[  258030ms] [WARNING] cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation @ https://cdn.tailwindcss.com/:63
+[  258297ms] [INFO] [webpack-dev-server] Server started: Hot Module Replacement enabled, Live Reloading enabled, Progress disabled, Overlay enabled. @ http://localhost:3000/static/js/bundle.js:64665
+[  258334ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:3000/static/js/bundle.js:56713

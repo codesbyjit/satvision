@@ -1,0 +1,14 @@
+- main [ref=f4e4]:
+  - generic [ref=f4e5]:
+    - generic [ref=f4e6]:
+      - generic:
+        - generic [ref=f4e7]:
+          - button "Zoom in" [ref=f4e8] [cursor=pointer]: +
+          - button "Zoom out" [ref=f4e9] [cursor=pointer]: −
+        - generic [ref=f4e10]:
+          - link "Leaflet" [ref=f4e11] [cursor=pointer]:
+            - /url: https://leafletjs.com
+          - text: "| Imagery ©"
+          - link "Esri" [ref=f4e16] [cursor=pointer]:
+            - /url: https://www.esri.com/
+    - button [ref=f4e17] [cursor=pointer]

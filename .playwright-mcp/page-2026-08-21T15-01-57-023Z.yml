@@ -1,0 +1,7 @@
+- main [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - region "Map" [ref=e7]
+      - link "Mapbox logo" [ref=e9] [cursor=pointer]:
+        - /url: https://www.mapbox.com/
+    - button [ref=e10] [cursor=pointer]
