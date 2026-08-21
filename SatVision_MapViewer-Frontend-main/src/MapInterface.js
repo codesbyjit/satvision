@@ -93,6 +93,45 @@ function MapInterface() {
     console.log(formValues);
   };
 
+  // Fetch the satellite image + classification for the map's current view,
+  // draw the overlay, and show the result in the Eval Params panel.
+  const annotate = async () => {
+    if (!map.current) return;
+    const b = map.current.getBounds();
+    const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    console.log("bbox", bbox);
+    try {
+      const res = await fetch(`${BACKEND}/api/fetch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bbox }),
+      });
+      const data = await res.json();
+      if (data.image) {
+        addOverlay(map, overlayRef, bbox, `data:image/png;base64,${data.image}`);
+        const cres = await fetch(`${BACKEND}/api/classify/vgg16-eurosat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ img: data.image }),
+        });
+        const cdata = await cres.json();
+        setEvalParams({
+          ...evalParams,
+          label: `Predicted class: ${cdata.class_name || cdata.class}`,
+        });
+      } else {
+        setEvalParams({
+          ...evalParams,
+          label: `Fetch error: ${data.error || "unknown"}`,
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      setEvalParams({ ...evalParams, label: `Request failed: ${err}` });
+    }
+    setIsEvalParams(true);
+  };
+
   // Review 2 Changes
   // const marker = new mapboxgl.Marker({
   //   draggable: true,
@@ -278,50 +317,7 @@ function MapInterface() {
                           );
                         })}
                         <button
-                          onClick={async () => {
-                            const b = map.current.getBounds();
-                            const bbox = [
-                              b.getWest(), b.getSouth(), b.getEast(), b.getNorth(),
-                            ];
-                            console.log("bbox", bbox);
-
-                            try {
-                              const res = await fetch(`${BACKEND}/api/fetch`, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ bbox }),
-                              });
-                              const data = await res.json();
-                              if (data.image) {
-                                addOverlay(
-                                  map,
-                                  overlayRef,
-                                  bbox,
-                                  `data:image/png;base64,${data.image}`
-                                );
-                                const cres = await fetch(`${BACKEND}/api/classify/vgg16-eurosat`, {
-                                  method: "POST",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ img: data.image }),
-                                });
-                                const cdata = await cres.json();
-                                setEvalParams({
-                                  ...evalParams,
-                                  label: `Predicted class: ${cdata.class_name || cdata.class}`,
-                                });
-                              } else {
-                                setEvalParams({
-                                  ...evalParams,
-                                  label: `Fetch error: ${data.error || "unknown"}`,
-                                });
-                              }
-                            } catch (err) {
-                              console.error(err);
-                              setEvalParams({ ...evalParams, label: `Request failed: ${err}` });
-                            }
-
-                            setIsEvalParams(true);
-                          }}
+                          onClick={() => annotate()}
                           className="p-1 bg-violet-400 hover:bg-violet-600 rounded-xl font-semibold text-white"
                         >
                           Annotate
@@ -393,14 +389,14 @@ function MapInterface() {
                               return (
                                 <div
                                   key={index}
-                            onClick={() => {
+                                onClick={() => {
                               map.current.flyTo(
                                 [preset.latitude, preset.longitude],
                                 12,
                                 { duration: 2500 }
                               );
                               setCurrentCity("");
-                              setIsEvalParams(true);
+                              annotate();
                             }}
                                   className="bg-violet-300 hover:bg-violet-500 rounded-xl p-2 text-white"
                                 >
