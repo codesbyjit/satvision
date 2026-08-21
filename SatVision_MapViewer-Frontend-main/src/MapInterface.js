@@ -10,8 +10,8 @@ import Jaipur from "./assets/hawa-mahal.svg";
 import Ahmedabad from "./assets/jhulta-minar.svg";
 import Hamburger from "hamburger-react";
 
-// Backend API base (Flask on :5000). Change if hosted elsewhere.
-const BACKEND = "http://localhost:5000";
+// Backend API base (Flask on :5000). Override with REACT_APP_API_URL at build time.
+const BACKEND = process.env.REACT_APP_API_URL || "http://localhost:5000";
 
 // Add a georeferenced raster overlay from a base64 PNG returned by the backend.
 // bbox is [min_lng, min_lat, max_lng, max_lat]; Leaflet bounds use [lat, lng].
@@ -26,6 +26,82 @@ const addOverlay = (mapRef, overlayRef, bbox, dataUrl) => {
   ];
   overlayRef.current = L.imageOverlay(dataUrl, bounds).addTo(mapRef.current);
 };
+
+// Turn a raw backend image value into a browser-accessible source.
+// Accepts: a full data: URL, an absolute http(s) URL, a backend-relative
+// static route (e.g. /static/results/x.png), or a raw base64 string (the
+// normal case). Anything else (e.g. a local filesystem path like
+// /home/jit/.../result.png) is rejected so we never build an invalid
+// data: URL that the browser would fail to fetch.
+const toImageSrc = (raw) => {
+  if (!raw) return null;
+  if (raw.startsWith("data:")) return raw;
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  if (
+    raw.startsWith("/static") ||
+    raw.startsWith("/api/results") ||
+    raw.startsWith("/results")
+  ) {
+    return `${BACKEND}${raw}`;
+  }
+  if (/^[A-Za-z0-9+/=_\-]+$/.test(raw)) {
+    return `data:image/png;base64,${raw}`;
+  }
+  return null; // unrenderable value (e.g. filesystem path) -> skip gracefully
+};
+
+// Analyze the returned result image to derive an honest coverage summary and the
+// dominant detected class colour. Runs entirely in the browser (canvas) so it
+// needs no backend changes. The segmentation overlay blends the satellite image
+// with a per-class colour map, so we quantize the colours and treat the largest
+// non-background cluster as the "detected" land-cover class.
+const analyzeResult = (bbox, dataUrl) =>
+  new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const W = 100, H = 100;
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, W, H);
+      const px = ctx.getImageData(0, 0, W, H).data;
+      // Quantize colours into coarse buckets and count them.
+      const buckets = {};
+      for (let i = 0; i < px.length; i += 4) {
+        const R = px[i], G = px[i + 1], B = px[i + 2];
+        const q = `${R >> 5}-${G >> 5}-${B >> 5}`;
+        if (!buckets[q]) buckets[q] = { n: 0, r: 0, g: 0, b: 0 };
+        buckets[q].n++;
+        buckets[q].r += R; buckets[q].g += G; buckets[q].b += B;
+      }
+      const arr = Object.values(buckets).sort((a, b) => b.n - a.n);
+      const total = W * H;
+      const bg = arr[0]; // dominant land-cover (background) bucket
+      // Largest non-background bucket = the most prominent detected class.
+      const detBucket = arr[1] || bg;
+      const det = detBucket.n;
+      const detColor = `#${[detBucket.r / det, detBucket.g / det, detBucket.b / det]
+        .map((v) => Math.round(v).toString(16).padStart(2, "0"))
+        .join("")}`;
+      const pct = det / total;
+      // AOI area (km^2) from the analysis bounding box.
+      const latMid = (bbox[1] + bbox[3]) / 2;
+      const kmLat = 111.32;
+      const kmLng = 111.32 * Math.cos((latMid * Math.PI) / 180);
+      const widthKm = Math.abs(bbox[2] - bbox[0]) * kmLng;
+      const heightKm = Math.abs(bbox[3] - bbox[1]) * kmLat;
+      const totalKm2 = widthKm * heightKm;
+      resolve({
+        detectedPct: pct,
+        detectedColor: detColor,
+        detectedKm2: pct * totalKm2,
+        totalKm2,
+      });
+    };
+    img.onerror = () =>
+      resolve({ detectedPct: 0, detectedColor: "#7c3aed", detectedKm2: 0, totalKm2: 0 });
+    img.src = dataUrl;
+  });
 
 // Static city list (coords are [lng, lat]).
 const cities = [
@@ -104,7 +180,6 @@ function MapInterface() {
       const b = map.current.getBounds();
       bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
     }
-    console.log("bbox", bbox, "location", loc);
     try {
       const res = await fetch(`${BACKEND}/api/fetch`, {
         method: "POST",
@@ -112,17 +187,29 @@ function MapInterface() {
         body: JSON.stringify({ bbox, location: loc || currentCity }),
       });
       const data = await res.json();
-      if (data.image) {
-        addOverlay(map, overlayRef, bbox, `data:image/png;base64,${data.image}`);
-        const cres = await fetch(`${BACKEND}/api/classify/vgg16-eurosat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ img: data.image }),
-        });
-        const cdata = await cres.json();
+      const dataUrl = toImageSrc(data.image);
+      if (dataUrl) {
+        addOverlay(map, overlayRef, bbox, dataUrl);
+        let label = "Predicted class: —";
+        try {
+          const cres = await fetch(`${BACKEND}/api/classify/vgg16-eurosat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ img: data.image }),
+          });
+          const cdata = await cres.json();
+          label = `Predicted class: ${cdata.class_name || cdata.class}`;
+        } catch (e) {
+          label = "Predicted class: (classification unavailable)";
+        }
+        const analysis = await analyzeResult(bbox, dataUrl);
         setEvalParams({
-          ...evalParams,
-          label: `Predicted class: ${cdata.class_name || cdata.class}`,
+          image: dataUrl,
+          label,
+          detectedColor: analysis.detectedColor,
+          detectedPct: analysis.detectedPct,
+          detectedKm2: analysis.detectedKm2,
+          totalKm2: analysis.totalKm2,
         });
       } else {
         setEvalParams({
@@ -151,10 +238,12 @@ function MapInterface() {
 
   const [isEvalParams, setIsEvalParams] = useState(false);
   const initialEvalParams = {
-    image:
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAADMElEQVR4nOzVwQnAIBQFQYXff81RUkQCOyDj1YOPnbXWPmeTRef+/3O/OyBjzh3CD95BfqICMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMK0CMO0TAAD//2Anhf4QtqobAAAAAElFTkSuQmCC",
-    area: { l1: 112, l2: 130 },
-    color: { l1: "#6c2050", l2: "#ff80c0" },
+    image: null,
+    label: "",
+    detectedColor: "#7c3aed",
+    detectedPct: 0,
+    detectedKm2: 0,
+    totalKm2: 0,
   };
 
   const [evalParams, setEvalParams] = useState(initialEvalParams);
@@ -194,77 +283,81 @@ function MapInterface() {
           {isHamOpen ? (
             isEvalParams ? (
               <div className="absolute top-0 right-0 h-screen w-2/6 z-[1000] overflow-y-auto bg-zinc-100">
-                <div className="h-screen grid place-items-center bg-zinc-100">
-                  <div>
-                      <button
-                        onClick={() => {
-                          setIsEvalParams(false);
-                          if (overlayRef.current && map.current) {
-                            map.current.removeLayer(overlayRef.current);
-                            overlayRef.current = null;
-                          }
-                        }}
-                        className="m-2 p-2 bg-white font-bold rounded-xl hover:bg-black hover:text-white"
-                      >
-                      Back
-                    </button>
-                  </div>
-                  <div className="bg-white p-6 rounded-lg">
-                    {/* <img src={evalParams.image}></img> */}
+                <div className="min-h-screen p-3 flex flex-col gap-3">
+                  <button
+                    onClick={() => {
+                      setIsEvalParams(false);
+                      if (overlayRef.current && map.current) {
+                        map.current.removeLayer(overlayRef.current);
+                        overlayRef.current = null;
+                      }
+                    }}
+                    className="self-start px-3 py-1.5 bg-white font-bold rounded-xl hover:bg-black hover:text-white"
+                  >
+                    ← Back
+                  </button>
+
+                  <div className="bg-white rounded-xl shadow-lg p-4 flex flex-col gap-3">
+                    <h1 className="font-bold text-lg">Analysis Result</h1>
+
+                    {evalParams && evalParams.image && (
+                      <img
+                        src={evalParams.image}
+                        alt="SatVision segmentation overlay"
+                        className="w-full rounded-lg border border-zinc-200"
+                      />
+                    )}
+
+                    {evalParams && evalParams.label && (
+                      <h2 className="font-bold text-violet-700 text-center">
+                        {evalParams.label}
+                      </h2>
+                    )}
+
                     <div>
-                          <h1 className="font-bold text-2xl bg-white p-2 rounded-xl">
-                            Evaluation Parameters
-                          </h1>
-                          {evalParams && evalParams.label && (
-                            <h2 className="pt-2 font-bold text-center text-violet-700">
-                              {evalParams.label}
-                            </h2>
-                          )}
-                      <h1 className="pt-2 font-bold text-center">Legend</h1>
-                      {evalParams && evalParams.color &&
-                        Object.entries(evalParams.color).map((item, index) => {
-                          console.log(index, item);
-                            return (
-                              <div key={index}>
-                                <svg className="inline" width="20" height="20">
-                                <rect
-                                  width="20"
-                                  height="20"
-                                  style={{
-                                    fill: `${item[1]}`,
-                                    strokeWidth: "3",
-                                    stroke: "rgb(0, 0, 0)",
-                                  }}
-                                />
-                              </svg>
-                              <span className="pl-4 inline">
-                                {item[0]} - {item[1]}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      <div className="pt-8">
-                        <h1 className="text-center font-bold">
-                          Coverage Areas
-                        </h1>
-                        {evalParams && evalParams.area &&
-                          Object.entries(evalParams.area).map((item, index) => {
-                          return (
-                            <div key={index} className="flex justify-between">
-                              <div>{item[0]} (sq.km.):</div>
-                              <div>{item[1]}</div>
-                            </div>
-                          );
-                        })}
-                        <div className="flex justify-between">
-                          <div>Total Area (sq.km.):</div>
-                          <div>
-                            {Object.values(evalParams.area).reduce(
-                              (a, b) => Number(a) + Number(b),
-                              0
-                            )}
-                          </div>
-                        </div>
+                      <h3 className="font-semibold text-sm text-zinc-500 mb-1">
+                        Legend
+                      </h3>
+                      <div className="flex items-center gap-2 text-sm">
+                        <span
+                          className="inline-block w-4 h-4 rounded"
+                          style={{ background: evalParams.detectedColor }}
+                        ></span>
+                        <span>Detected / segmented area</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm mt-1">
+                        <span className="inline-block w-4 h-4 rounded bg-zinc-300"></span>
+                        <span>Other land cover</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="font-semibold text-sm text-zinc-500 mb-1">
+                        Coverage
+                      </h3>
+                      <div className="flex justify-between text-sm">
+                        <span>Detected area:</span>
+                        <span>
+                          {evalParams.detectedKm2
+                            ? evalParams.detectedKm2.toFixed(1)
+                            : "0.0"}{" "}
+                          km²
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span>Total AOI:</span>
+                        <span>
+                          {evalParams.totalKm2
+                            ? evalParams.totalKm2.toFixed(1)
+                            : "0.0"}{" "}
+                          km²
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm font-semibold">
+                        <span>Coverage:</span>
+                        <span>
+                          {((evalParams.detectedPct || 0) * 100).toFixed(1)}%
+                        </span>
                       </div>
                     </div>
                   </div>
