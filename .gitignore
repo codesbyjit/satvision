@@ -1,0 +1,4 @@
+.opencode
+*/venv
+*/node-modules
+.playwright-mcp
