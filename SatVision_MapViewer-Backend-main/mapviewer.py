@@ -23,4 +23,4 @@ api.add_resource(SatImage, API_ROUTE.format(path="fetch"))
 
 # main event loop
 if __name__ == "__main__":
-    app.run(debug=False)
+    app.run(host="0.0.0.0", debug=False)

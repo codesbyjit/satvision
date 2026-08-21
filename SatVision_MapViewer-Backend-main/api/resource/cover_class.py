@@ -20,8 +20,13 @@ class CoverClass(Resource):
     def post(self, clf_name="vgg16-eurosat"):
         # POSTed 'img' data contains raw satellite image
         img_b64 = request.json.get("img")
-        img_bytes = base64.b64decode(img_b64)
-        img_np = np.asarray(Image.open(io.BytesIO(img_bytes)))
+        if not img_b64:
+            return jsonify({"error": "missing 'img' payload"}), 400
+        try:
+            img_bytes = base64.b64decode(img_b64)
+            img_np = np.asarray(Image.open(io.BytesIO(img_bytes)))
+        except Exception as exc:
+            return jsonify({"error": f"invalid image payload: {exc}"}), 400
 
         pred_class = classifier.classify_image(img_np, clf_name)
         # TODO: Handle -1 error here?

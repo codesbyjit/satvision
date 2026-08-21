@@ -35,14 +35,16 @@ def _p(*rel):
 #   "sat"/"mask": paths to a satellite image + a REAL segmentation mask to blend
 _LOCATION_DATA = {
     # --- Presets (from the frontend) ---
+    # NOTE: Bengaluru_2_Sat.png and Gujarat/Gujarat_Sat.png are heavily cloudy
+    # (~42% cloud cover) so they are avoided here in favour of clearer imagery.
     "CGC": {"overlay": _p("CGC", "CGC-overlay-res152.png")},
     "Howrah Bridge": {"overlay": _p("Kolkata", "overlay.png")},
     "Vidhana Soudha": {
-        "sat": _p("Bengaluru_2_Sat.png"),
+        "sat": _p("CGC_sat.png"),
         "mask": _p("CGC", "CGC-mask-192.png"),
     },
     "IIT Delhi": {
-        "sat": _p("Gujarat", "Gujarat_Sat.png"),
+        "sat": _p("Kolkata-Full_Sat.png"),
         "mask": _p("Gujarat", "Gujarat-mask-192.png"),
     },
     "IIT Bombay": {
@@ -50,16 +52,16 @@ _LOCATION_DATA = {
         "mask": _p("CGC", "CGC-mask-192.png"),
     },
     "MNIT Jaipur": {
-        "sat": _p("Bengaluru_2_Sat.png"),
+        "sat": _p("Kolkata-1250.png"),
         "mask": _p("Gujarat", "Gujarat-mask-192.png"),
     },
     # --- Cities (from the frontend Cities tab) ---
     "Bengaluru": {
-        "sat": _p("Bengaluru_2_Sat.png"),
+        "sat": _p("CGC_sat.png"),
         "mask": _p("CGC", "CGC-mask-192.png"),
     },
     "Delhi": {
-        "sat": _p("Gujarat", "Gujarat_Sat.png"),
+        "sat": _p("Kolkata-Full_Sat.png"),
         "mask": _p("Gujarat", "Gujarat-mask-192.png"),
     },
     "Kolkata": {"overlay": _p("Kolkata", "overlay.png")},
@@ -68,11 +70,11 @@ _LOCATION_DATA = {
         "mask": _p("CGC", "CGC-mask-192.png"),
     },
     "Punjab": {
-        "sat": _p("Gujarat", "Gujarat_Sat.png"),
+        "sat": _p("Kolkata-1250.png"),
         "mask": _p("Gujarat", "Gujarat-mask-192.png"),
     },
     "Jaipur": {
-        "sat": _p("Bengaluru_2_Sat.png"),
+        "sat": _p("Kolkata-1250.png"),
         "mask": _p("Gujarat", "Gujarat-mask-192.png"),
     },
 }
